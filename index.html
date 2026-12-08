@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What to Cook</title>
+<style>
+:root{--bg:#f6f8fb;--ink:#14213d;--muted:#5d6b85;--line:#d9e0ec;--card:#fff;--pop:#ffc83d;--ok:#1f8a5b;--miss:#b4472f}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1626;--ink:#eef2fa;--muted:#9aa8c4;--line:#27324d;--card:#17213a;--pop:#ffc83d;--ok:#5fd29b;--miss:#ff9b84}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(2.4rem,8vw,4rem);line-height:1;margin:0 0 8px;letter-spacing:-.03em;font-weight:800}
+h1 span{background:var(--pop);color:#14213d;padding:0 .15em;border-radius:6px}
+.sub{color:var(--muted);margin:0 0 28px}
+.box{display:flex;flex-wrap:wrap;gap:8px;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:10px;cursor:text}
+.box:focus-within{outline:3px solid var(--pop);outline-offset:2px}
+.chip{background:var(--ink);color:var(--bg);border:0;border-radius:99px;padding:4px 12px;font:inherit;font-size:.95rem;cursor:pointer}
+.chip:hover,.chip:focus-visible{background:var(--miss);color:#fff;outline:none}
+#in{flex:1;min-width:140px;border:0;background:transparent;color:var(--ink);font:inherit;padding:6px;outline:none}
+.hint{font-size:.9rem;color:var(--muted);margin:8px 2px 0}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 30px}
+.quick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:3px 11px;font:inherit;font-size:.85rem;cursor:pointer}
+.quick button:hover,.quick button:focus-visible{border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px}
+.card h2{margin:0;font-size:1.25rem}
+.meta{color:var(--muted);font-size:.9rem;margin:2px 0 10px}
+.have{color:var(--ok);font-weight:600}
+.need{color:var(--miss);font-weight:600}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%;background:var(--ok)}
+details summary{cursor:pointer;font-weight:600}
+details p{margin:8px 0 0}
+.empty{text-align:center;color:var(--muted);padding:30px 0}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<main>
+  <h1>What to <span>cook</span></h1>
+  <p class="sub">Type what's in your kitchen. Get meals you can make right now.</p>
+
+  <label class="box" for="in">
+    <span id="chips"></span>
+    <input id="in" autocomplete="off" placeholder="egg, rice, tomato…" aria-label="Add an ingredient">
+  </label>
+  <p class="hint">Press Enter or comma after each one. Salt, pepper, oil and water are always counted as yours.</p>
+  <div class="quick" id="quick"></div>
+
+  <div id="out"></div>
+</main>
+
+<script>
+// Add recipes here. "ing" = main ingredients (lowercase, singular). Pantry basics are skipped.
+const RECIPES = [
+ {n:"Omelette",t:10,ing:["egg","onion","cheese"],s:"Beat eggs. Soften chopped onion in a pan, pour in eggs, add cheese, fold when set."},
+ {n:"Shakshuka",t:25,ing:["egg","tomato","onion","pepper"],s:"Cook onion and pepper, add chopped tomato until saucy, make wells, crack eggs in, cover until set."},
+ {n:"Egg fried rice",t:15,ing:["rice","egg","onion","carrot"],s:"Stir-fry onion and carrot, push aside, scramble egg, add cooked rice and soy sauce if you have it."},
+ {n:"Tuna salad",t:8,ing:["tuna","tomato","onion","lemon"],s:"Mix drained tuna with chopped tomato and onion. Dress with lemon juice and oil."},
+ {n:"Garlic pasta",t:15,ing:["pasta","garlic","chili"],s:"Boil pasta. Gently fry sliced garlic and chili in oil, toss with pasta and a splash of pasta water."},
+ {n:"Tomato pasta",t:20,ing:["pasta","tomato","garlic","onion"],s:"Cook onion and garlic, add chopped tomato and simmer 10 min, toss with pasta."},
+ {n:"Lentil soup",t:35,ing:["lentil","onion","carrot","garlic","tomato"],s:"Cook onion, carrot and garlic, add lentils, tomato and water, simmer 25 min, blend if you like."},
+ {n:"Chickpea stew",t:25,ing:["chickpea","tomato","onion","garlic"],s:"Cook onion and garlic, add tomato and chickpeas, simmer 15 min. Cumin makes it better."},
+ {n:"Roasted potatoes",t:40,ing:["potato","garlic"],s:"Cut potatoes, toss with oil, salt and garlic, roast at 200°C for 30 min."},
+ {n:"Potato omelette",t:25,ing:["potato","egg","onion"],s:"Fry sliced potato and onion until soft, pour over beaten eggs, cook both sides."},
+ {n:"Chicken and rice",t:35,ing:["chicken","rice","onion","garlic"],s:"Brown chicken, add onion and garlic, add rice and double the water, cover and cook 18 min."},
+ {n:"Lemon garlic chicken",t:30,ing:["chicken","lemon","garlic"],s:"Marinate chicken in lemon juice, garlic and oil. Pan-fry or bake until cooked through."},
+ {n:"Chicken and potato tagine-style",t:50,ing:["chicken","potato","onion","carrot","garlic"],s:"Layer onion, chicken, potato and carrot in a pot with spices and a little water. Simmer covered 40 min."},
+ {n:"Veggie stir-fry",t:15,ing:["carrot","pepper","onion","garlic","rice"],s:"Slice veg thin, fry on high heat with garlic, serve over rice."},
+ {n:"Cheese toastie",t:8,ing:["bread","cheese"],s:"Put cheese between bread, toast in a pan with a little butter until golden."},
+ {n:"French toast",t:12,ing:["bread","egg","milk"],s:"Whisk egg and milk, soak bread, fry until golden. Add sugar or honey."},
+ {n:"Pancakes",t:20,ing:["flour","egg","milk"],s:"Mix 1 cup flour, 1 egg, 1 cup milk. Fry small rounds until bubbles show, then flip."},
+ {n:"Banana oat bowl",t:5,ing:["banana","oat","milk"],s:"Heat oats with milk 3 min, top with sliced banana."},
+ {n:"Banana pancakes",t:15,ing:["banana","egg","oat"],s:"Blend 1 banana, 2 eggs, half cup oats. Fry small rounds."},
+ {n:"Tomato soup",t:25,ing:["tomato","onion","garlic"],s:"Cook onion and garlic, add chopped tomato and water, simmer 15 min, blend."},
+ {n:"Greek-style salad",t:8,ing:["tomato","cucumber","onion","cheese"],s:"Chop everything, add cheese cubes, dress with oil, lemon or vinegar."},
+ {n:"Cucumber yogurt dip",t:5,ing:["cucumber","yogurt","garlic"],s:"Grate cucumber, mix with yogurt, a little garlic and salt."},
+ {n:"Couscous with veg",t:15,ing:["couscous","carrot","onion","chickpea"],s:"Soak couscous in hot water 5 min. Fry veg and chickpeas, mix in."},
+ {n:"Bean tacos",t:15,ing:["bean","tortilla","tomato","onion","cheese"],s:"Warm beans with onion, fill tortillas with beans, tomato and cheese."},
+ {n:"Quesadilla",t:10,ing:["tortilla","cheese","chicken"],s:"Fill tortilla with cheese and shredded chicken, fold, toast both sides."},
+ {n:"Spaghetti carbonara-ish",t:20,ing:["pasta","egg","cheese"],s:"Mix egg and cheese. Toss hot (off heat) pasta with it and a splash of pasta water until creamy."},
+ {n:"Mashed potato",t:25,ing:["potato","milk"],s:"Boil potato until soft, mash with milk, butter and salt."},
+ {n:"Sautéed mushrooms on toast",t:12,ing:["mushroom","bread","garlic"],s:"Fry mushrooms with garlic until browned, pile on toast."},
+ {n:"Spinach omelette",t:10,ing:["egg","spinach","cheese"],s:"Wilt spinach in a pan, pour in beaten eggs, add cheese, fold."},
+ {n:"Baked sweet potato",t:45,ing:["sweet potato","yogurt"],s:"Bake whole at 200°C for 40 min. Split and top with yogurt."},
+ {n:"Fruit and yogurt bowl",t:3,ing:["yogurt","banana","apple","oat"],s:"Layer yogurt with sliced fruit and a handful of oats."}
+];
+
+const BASICS = new Set(["salt","pepper","oil","water","butter","sugar"]);
+const ALIAS = {eggs:"egg",tomatoes:"tomato",potatoes:"potato",onions:"onion",carrots:"carrot",lentils:"lentil",chickpeas:"chickpea",beans:"bean",peppers:"pepper",mushrooms:"mushroom",bananas:"banana",apples:"apple",lemons:"lemon",oats:"oat",tortillas:"tortilla",cucumbers:"cucumber",chilis:"chili",chili:"chili",chilli:"chili","bell pepper":"pepper","sweet potatoes":"sweet potato",yoghurt:"yogurt",spaghetti:"pasta",noodles:"pasta",macaroni:"pasta"};
+const norm = s => { s=s.trim().toLowerCase(); return ALIAS[s]||s; };
+
+const have = new Set();
+const $ = id => document.getElementById(id);
+const input = $("in");
+
+function addItem(raw){
+  raw.split(",").map(norm).filter(Boolean).forEach(x=>have.add(x));
+  input.value=""; render();
+}
+function removeItem(x){ have.delete(x); render(); }
+
+input.addEventListener("keydown",e=>{
+  if(e.key==="Enter"||e.key===","){e.preventDefault(); if(input.value.trim()) addItem(input.value);}
+  else if(e.key==="Backspace"&&!input.value&&have.size){ removeItem([...have].pop()); }
+});
+input.addEventListener("blur",()=>{ if(input.value.trim()) addItem(input.value); });
+
+const COMMON = ["egg","rice","tomato","onion","potato","chicken","pasta","cheese","bread","garlic","carrot","milk"];
+$("quick").innerHTML = COMMON.map(c=>`<button type="button" data-q="${c}">+ ${c}</button>`).join("");
+$("quick").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) addItem(b.dataset.q); });
+
+function render(){
+  $("chips").innerHTML = [...have].map(x=>`<button type="button" class="chip" data-x="${x}" title="Remove ${x}">${x} ×</button>`).join(" ");
+  $("chips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>removeItem(b.dataset.x));
+
+  const out = $("out");
+  if(!have.size){ out.innerHTML='<p class="empty">Add an ingredient to see meals.</p>'; return; }
+
+  const results = RECIPES.map(r=>{
+    const need = r.ing.filter(i=>!BASICS.has(i));
+    const got = need.filter(i=>have.has(i));
+    return {r, got, miss: need.filter(i=>!have.has(i)), pct: got.length/need.length};
+  }).filter(x=>x.got.length>0)
+    .sort((a,b)=> a.miss.length-b.miss.length || b.pct-a.pct || a.r.t-b.r.t)
+    .slice(0,12);
+
+  if(!results.length){ out.innerHTML='<p class="empty">No matches yet. Try adding egg, rice, tomato or onion.</p>'; return; }
+
+  out.innerHTML = results.map(({r,got,miss,pct})=>`
+    <article class="card">
+      <h2>${r.n}</h2>
+      <p class="meta">${r.t} min · ${miss.length===0?'<span class="have">You have everything</span>':`<span class="need">Missing: ${miss.join(", ")}</span>`}</p>
+      <div class="bar" aria-hidden="true"><i style="width:${Math.round(pct*100)}%"></i></div>
+      <details><summary>How to make it</summary><p><b>Ingredients:</b> ${r.ing.join(", ")}</p><p>${r.s}</p></details>
+    </article>`).join("");
+}
+render();
+</script>
+</body>
+</html>
